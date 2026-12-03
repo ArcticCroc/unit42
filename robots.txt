@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://unit42.co.uk/sitemap.xml
