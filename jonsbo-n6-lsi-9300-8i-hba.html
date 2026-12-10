@@ -4,98 +4,54 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="How Moon Base's LSI 9300-8i connects SAS and SATA drives through the Jonsbo N6 backplane, with StorCLI and Home Assistant temperature monitoring.">
-  <link rel="canonical" href="https://unit42.co.uk/jonsbo-n6-lsi-9300-8i-hba.html">
   <title>Installing an LSI 9300-8i HBA in a Jonsbo N6 NAS | Unit42</title>
-  <style>
-    :root {
-      color-scheme: light;
-      --paper: #f4f2e9;
-      --ink: #222723;
-      --muted: #515e55;
-      --line: #cdd3c8;
-      --green: #245d49;
-      --deep: #182b24;
-      --accent: #cdeab0;
-      --sans: system-ui, -apple-system, "Segoe UI", sans-serif;
-      --serif: Georgia, "Times New Roman", serif;
-      --mono: ui-monospace, "Cascadia Code", Consolas, monospace;
-    }
-    *, *::before, *::after { box-sizing: border-box; }
-    body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.68 var(--sans); }
-    a { color: var(--green); text-underline-offset: .2em; }
-    a:hover { text-decoration-thickness: .14em; }
-    :focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
-    .skip { position: absolute; top: .75rem; left: .75rem; transform: translateY(-200%); background: white; padding: .5rem 1rem; }
+  <link rel="stylesheet" href="/assets/site.css"><style>
+
+
+    .skip { position: absolute; top: 8px; left: 8px; z-index: 1; transform: translateY(-150%); }
     .skip:focus { transform: none; }
-    .wrap { width: min(100% - 3rem, 72rem); margin-inline: auto; }
-    .masthead { background: var(--deep); color: #f7f8ee; }
-    .masthead .wrap { display: flex; justify-content: space-between; align-items: center; gap: 1rem; min-height: 4.5rem; border-bottom: 1px solid #486459; }
-    .brand { color: inherit; font-size: 1.25rem; font-weight: 800; letter-spacing: -.065em; text-decoration: none; }
-    .brand span { color: var(--accent); }
-    .journal { color: #d6e3d9; font-size: .875rem; text-align: right; }
-    .hero { background: var(--deep); color: #f7f8ee; }
-    .hero .wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(13rem, 17rem); align-items: end; gap: clamp(2rem, 6vw, 6rem); padding-block: clamp(3rem, 8vw, 7rem); }
-    h1 { font: 500 clamp(2.75rem, 6.35vw, 5.55rem)/.99 var(--serif); letter-spacing: -.052em; margin: 0; max-width: 15ch; text-wrap: balance; }
-    .subtitle { margin: 1.35rem 0 0; color: #dce9df; max-width: 36rem; font-size: clamp(1rem, 2vw, 1.2rem); }
-    .reading { margin: 0; border: 1px solid #586e61; border-radius: .45rem; padding: 1.2rem 1.4rem; }
-    .reading figcaption { color: #dce9df; font-size: .875rem; }
-    .value { display: block; font: 500 clamp(2.75rem, 5.4vw, 4.4rem)/1.2 var(--mono); color: var(--accent); letter-spacing: -.09em; white-space: nowrap; margin-block: .35rem; }
-    .reading small { display: block; color: #dce9df; font-size: .82rem; }
-    .layout { display: grid; grid-template-columns: minmax(0, 48rem) minmax(11rem, 1fr); gap: clamp(2rem, 6vw, 6rem); padding-block: clamp(2.2rem, 5vw, 4.5rem) 5rem; }
-    .contents { grid-column: 2; grid-row: 1; align-self: start; position: sticky; top: 1.5rem; border-top: 2px solid var(--green); padding-top: .9rem; }
-    .contents strong { font-size: .9rem; }
-    .contents ul { list-style: none; padding: 0; margin: .35rem 0 0; }
-    .contents a { display: inline-block; padding: .25rem 0; font-size: .92rem; }
-    .article-body { grid-column: 1; grid-row: 1; min-width: 0; }
-    .intro { font-size: clamp(1.08rem, 2vw, 1.23rem); }
-    .intro p:first-child { margin-top: 0; }
-    h2 { border-top: 1px solid var(--line); padding-top: 1.25rem; margin: 2.5rem 0 .8rem; font: 500 clamp(1.65rem, 3.5vw, 2.45rem)/1.12 var(--serif); letter-spacing: -.032em; text-wrap: balance; scroll-margin-top: 1.25rem; }
-    p { margin: 0 0 1.1rem; }
-    code, pre { font-family: var(--mono); }
-    :not(pre) > code { background: #e5e9de; padding: .08em .27em; border-radius: .2em; font-size: .9em; overflow-wrap: anywhere; }
-    pre { margin: 1.25rem 0; border-radius: .4rem; padding: 1rem 1.2rem; color: #ecf5e9; background: var(--deep); font-size: .9rem; overflow-wrap: anywhere; white-space: pre-wrap; }
-    .table-wrap { margin-block: 1.25rem; overflow-x: auto; }
-    table { border-collapse: collapse; width: 100%; font-size: .92rem; }
-    th, td { padding: .65rem .75rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
-    th { background: #e1e9db; }
-    footer { border-top: 1px solid var(--line); padding-block: 1.5rem; font-size: .875rem; }
-    @media (max-width: 48rem) {
-      .hero .wrap, .layout { grid-template-columns: minmax(0, 1fr); }
-      .reading { width: fit-content; }
-      .contents, .article-body { grid-column: 1; grid-row: auto; }
-      .contents { position: static; }
-    }
-    @media (max-width: 24rem) {
-      .wrap { width: calc(100% - 2rem); }
-      th, td { padding-inline: .4rem; }
+    .site-header nav a:hover, .site-header nav a:focus-visible { color: var(--accent); text-decoration: underline; }
+    .article-page { background: none; border: 0; padding: 0; }
+    .article-intro { padding: 28px 0 24px; align-items: start; grid-template-columns: minmax(0, 1fr) minmax(0, 230px); }
+    .article-intro h1 { font-size: clamp(2.15rem, 5vw, 3.7rem); }
+    .reading { margin: 0; }
+    .reading strong { color: var(--accent); }
+    .reading small { display: block; margin-top: 6px; color: var(--muted); }
+    .article-layout { display: grid; grid-template-columns: minmax(0, 230px) minmax(0, 1fr); gap: 28px; align-items: start; }
+    .contents ul { margin: 8px 0 0; padding-left: 18px; }
+    .contents li + li { margin-top: 6px; }
+    .article-body p:first-child { margin-top: 0; }
+    .article-body h2 { margin-top: 32px; line-height: 1.2; }
+    .article-body, .article-body h2 { scroll-margin-top: 15px; }
+    .article-body a { text-underline-offset: .16em; }
+    .article-body code { color: var(--ink); overflow-wrap: anywhere; }
+    .article-body pre { background: var(--bg); border: 1px solid var(--line); border-radius: 7px; padding: 14px; white-space: pre-wrap; }
+    .table-wrap { overflow-x: auto; }
+    .article-links { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 18px; padding: 24px 0; border-bottom: 1px solid var(--line); }
+    @media (max-width: 700px) {
+      .article-intro, .article-layout { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+      .article-layout > .panel { padding: 16px; }
     }
   </style>
-</head>
+<link rel="canonical" href="https://unit42.co.uk/jonsbo-n6-lsi-9300-8i-hba.html"></head>
 <body>
-  <a class="skip" href="#article">Skip to article</a>
-  <header class="masthead">
-    <div class="wrap">
-      <a class="brand" href="https://unit42.co.uk/">Unit<span>42</span></a>
-      <span class="journal">Moon Base build journal</span>
-    </div>
-  </header>
+  <a class="skip button" href="#article">Skip to article</a>
+  <header><a class="brand" href="/" aria-label="Unit42 home">UNIT / 42</a><nav aria-label="Main navigation"><a href="/">Home</a><a href="/#log">Build journal</a><a href="/#articles">Articles</a><a href="/hardware.html">Hardware</a><a href="/moon-base-dashboard.html">Dashboard</a><a href="/about.html">About</a><a href="/contact.html">Contact</a></nav></header>
   <main>
-    <article>
-      <header class="hero">
-        <div class="wrap">
-          <div>
-            <h1>Installing an LSI 9300-8i HBA in a Jonsbo N6 NAS</h1>
-            <p class="subtitle">Testing SAS and SATA through the backplane, then tracking the controller temperature in Home Assistant.</p>
-          </div>
-          <figure class="reading">
-            <figcaption>HBA controller temperature</figcaption>
-            <strong class="value">63 °C</strong>
-            <small>During a read test at roughly 125 MB/s</small>
-          </figure>
+    <article class="article-page">
+      <div class="hero article-intro">
+        <div>
+          <h1>Installing an LSI 9300-8i HBA in a Jonsbo N6 NAS</h1>
+          <p class="subtitle">Testing SAS and SATA through the backplane, then tracking the controller temperature in Home Assistant.</p>
         </div>
-      </header>
-      <div class="layout wrap">
-        <nav class="contents" aria-label="On this page">
+        <figure class="reading stat">
+          <figcaption>HBA controller temperature</figcaption>
+          <strong class="value">63 °C</strong>
+          <small>During a read test at roughly 125 MB/s</small>
+        </figure>
+      </div>
+      <div class="article-layout">
+        <aside class="contents panel" aria-label="On this page">
           <strong>On this page</strong>
           <ul>
               <li><a href="#backplane">Backplane wiring</a></li>
@@ -103,8 +59,8 @@
               <li><a href="#truenas-temperature">StorCLI on TrueNAS</a></li>
               <li><a href="#home-assistant">Home Assistant</a></li>
           </ul>
-        </nav>
-        <div id="article" class="article-body" tabindex="-1">
+        </aside>
+        <div id="article" class="article-body panel" tabindex="-1">
           <div class="intro">
 <p>I fitted an LSI 9300-8i in Moon Base, my Jonsbo N6 NAS running HexOS
 on TrueNAS. Before fitting my permanent drives, I found very little
@@ -127,7 +83,7 @@ guide</a></p>
 used a forward breakout cable with SFF-8643 at the HBA end and four
 7-pin SATA-style plugs at the backplane end. Forward is the cable
 direction to look for when wiring from the HBA to those individual
-sockets. My two 256 GB boot SSDs currently occupy front bays 1 and 2 and
+sockets. My two WD Green 240 GB boot SSDs currently occupy front bays 1 and 2 and
 connect to the motherboard over SATA. That leaves seven front bays
 available for storage. Once I find a suitable way to mount both SSDs
 inside the case, I’ll move them and free up those two front bays.</p>
@@ -206,8 +162,14 @@ the temporary HDD pool out of service.</p>
         </div>
       </div>
     </article>
+    <nav class="article-links" aria-label="Return to Unit42">
+      <a class="button" href="/#articles">Back to articles</a>
+      <a href="/moon-base-dashboard.html">Moon-Base dashboard and YAML</a>
+      <a href="/#log">Back to the build log</a>
+      <a href="/downloads/jonsbo-n6-lsi-9300-8i-hba.md" download>Download Markdown</a>
+    </nav>
   </main>
-  <footer><div class="wrap"><a href="/#articles">More on Unit42</a></div></footer>
-  <!-- Cloudflare Web Analytics --><script data-cf-beacon='{"token": "66c5dbfc20b8408caccb1dec12fe27fb"}' src="https://static.cloudflareinsights.com/beacon.min.js" type="module"></script><!-- End Cloudflare Web Analytics -->
-</body>
+  <footer>© 2026 Unit42 · Independent UK home lab projects · <a href="/about.html">About</a> <a href="/contact.html">Contact &amp; sponsorship</a> <a href="/#privacy">Privacy</a></footer>
+  
+<script data-cf-beacon='{"token": "66c5dbfc20b8408caccb1dec12fe27fb"}' src="https://static.cloudflareinsights.com/beacon.min.js" type="module"></script></body>
 </html>
