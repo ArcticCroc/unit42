@@ -1,0 +1,361 @@
+title: Moon-Base
+views:
+  - title: Overview
+    path: overview
+    icon: mdi:nas
+    type: masonry
+    cards:
+      - type: markdown
+        content: |
+          # 🌙 Moon-Base
+          Jonsbo N6 | HexOS / TrueNAS
+          Intel Core i5-12400 | 32GB RAM
+          LSI 9300-8i SAS HBA
+      - type: entities
+        title: System Health
+        show_header_toggle: false
+        entities:
+          - entity: sensor.workshop_moon_base_uptime
+            name: System uptime
+          - entity: sensor.workshop_moon_base_alerts
+            name: System alerts
+          - entity: binary_sensor.workshop_moon_base_disk_pool_issues
+            name: Storage issues
+          - entity: binary_sensor.workshop_moon_base_pools_hdds_healthy
+            name: HDD pool healthy
+          - entity: binary_sensor.workshop_moon_base_pools_boot_pool_healthy
+            name: Boot pool healthy
+          - entity: update.workshop_moon_base
+            name: TrueNAS update
+      - type: entities
+        title: Power and Energy
+        show_header_toggle: false
+        entities:
+          - entity: sensor.workshop_moon_base_smart_plug_power
+            name: Current power
+          - entity: sensor.workshop_moon_base_smart_plug_energy
+            name: Energy used
+      - type: grid
+        title: System Resources
+        columns: 2
+        square: false
+        cards:
+          - type: gauge
+            entity: sensor.workshop_moon_base_cpu_usage
+            name: CPU Usage
+            min: 0
+            max: 100
+            severity:
+              green: 0
+              yellow: 70
+              red: 90
+          - type: gauge
+            entity: sensor.workshop_moon_base_memory_usage
+            name: RAM Usage
+            min: 0
+            max: 100
+            severity:
+              green: 0
+              yellow: 75
+              red: 90
+          - type: gauge
+            entity: sensor.workshop_moon_base_temperature
+            name: CPU Temperature
+            min: 0
+            max: 100
+            severity:
+              green: 0
+              yellow: 65
+              red: 80
+          - type: gauge
+            entity: sensor.moon_base_hba_temperature
+            name: HBA Temperature
+            min: 0
+            max: 100
+            severity:
+              green: 0
+              yellow: 65
+              red: 75
+      - type: grid
+        title: Storage Usage
+        columns: 2
+        square: false
+        cards:
+          - type: gauge
+            entity: sensor.workshop_moon_base_pools_hdds_usage
+            name: HDD Pool
+            min: 0
+            max: 100
+            severity:
+              green: 0
+              yellow: 70
+              red: 85
+          - type: gauge
+            entity: sensor.workshop_moon_base_pools_boot_pool_usage
+            name: Boot Pool
+            min: 0
+            max: 100
+            severity:
+              green: 0
+              yellow: 70
+              red: 85
+      - type: entities
+        title: Memory
+        entities:
+          - entity: sensor.workshop_moon_base_memory_total
+            name: Total RAM
+          - entity: sensor.workshop_moon_base_memory_free
+            name: Available RAM
+          - entity: sensor.workshop_moon_base_arc_size
+            name: ZFS ARC Cache
+      - type: entities
+        title: Network Status
+        entities:
+          - entity: binary_sensor.workshop_moon_base_network_enp3s0_link
+            name: Ethernet connection
+          - entity: sensor.workshop_moon_base_smb_connections
+            name: SMB connections
+  - title: Performance
+    path: performance
+    icon: mdi:chart-line
+    type: masonry
+    cards:
+      - type: history-graph
+        title: CPU Usage - 24 Hours
+        hours_to_show: 24
+        entities:
+          - entity: sensor.workshop_moon_base_cpu_usage
+            name: CPU
+      - type: history-graph
+        title: Memory Usage - 24 Hours
+        hours_to_show: 24
+        entities:
+          - entity: sensor.workshop_moon_base_memory_usage
+            name: RAM
+      - type: history-graph
+        title: CPU and HBA Temperatures
+        hours_to_show: 24
+        entities:
+          - entity: sensor.workshop_moon_base_temperature
+            name: CPU
+          - entity: sensor.moon_base_hba_temperature
+            name: HBA
+      - type: history-graph
+        title: HBA Temperature - 7 Days
+        hours_to_show: 168
+        entities:
+          - entity: sensor.moon_base_hba_temperature
+            name: LSI 9300-8i
+      - type: history-graph
+        title: Network Activity
+        hours_to_show: 24
+        entities:
+          - entity: sensor.workshop_moon_base_network_enp3s0_rx
+            name: Download
+          - entity: sensor.workshop_moon_base_network_enp3s0_tx
+            name: Upload
+      - type: history-graph
+        title: ZFS ARC Cache
+        hours_to_show: 24
+        entities:
+          - entity: sensor.workshop_moon_base_arc_size
+            name: ARC Cache
+      - type: entities
+        title: CPU Load
+        entities:
+          - entity: sensor.workshop_moon_base_cpu_load_shortterm
+            name: Short-term load
+          - entity: sensor.workshop_moon_base_cpu_load_midterm
+            name: Medium-term load
+          - entity: sensor.workshop_moon_base_cpu_load_longterm
+            name: Long-term load
+      - type: entities
+        title: ZFS Cache Performance
+        entities:
+          - entity: sensor.workshop_moon_base_data_hit_ratio
+            name: Data hit ratio
+          - entity: sensor.workshop_moon_base_metadata_hit_ratio
+            name: Metadata hit ratio
+          - entity: sensor.workshop_moon_base_l2_arc_hit_ratio
+            name: L2ARC hit ratio
+  - title: Applications
+    path: applications
+    icon: mdi:application
+    type: masonry
+    cards:
+      - type: entities
+        title: HexOS
+        entities:
+          - entity: binary_sensor.workshop_moon_base_apps_hexos
+            name: Running
+          - entity: sensor.workshop_moon_base_apps_hexos_cpu
+            name: CPU usage
+          - entity: sensor.workshop_moon_base_apps_hexos_ram
+            name: RAM usage
+          - entity: update.workshop_moon_base_apps_hexos
+            name: Update available
+      - type: entities
+        title: Scrutiny
+        entities:
+          - entity: binary_sensor.workshop_moon_base_apps_scrutiny
+            name: Running
+          - entity: sensor.workshop_moon_base_apps_scrutiny_cpu
+            name: CPU usage
+          - entity: sensor.workshop_moon_base_apps_scrutiny_ram
+            name: RAM usage
+          - entity: update.workshop_moon_base_apps_scrutiny
+            name: Update available
+      - type: history-graph
+        title: Application CPU Usage
+        hours_to_show: 24
+        entities:
+          - entity: sensor.workshop_moon_base_apps_hexos_cpu
+            name: HexOS
+          - entity: sensor.workshop_moon_base_apps_scrutiny_cpu
+            name: Scrutiny
+      - type: history-graph
+        title: Application RAM Usage
+        hours_to_show: 24
+        entities:
+          - entity: sensor.workshop_moon_base_apps_hexos_ram
+            name: HexOS
+          - entity: sensor.workshop_moon_base_apps_scrutiny_ram
+            name: Scrutiny
+  - title: Maintenance
+    path: maintenance
+    icon: mdi:tools
+    type: masonry
+    cards:
+      - type: entities
+        title: HDD Pool
+        entities:
+          - entity: binary_sensor.workshop_moon_base_pools_hdds_healthy
+            name: Pool healthy
+          - entity: sensor.workshop_moon_base_pools_hdds_size
+            name: Total capacity
+          - entity: sensor.workshop_moon_base_pools_hdds_free
+            name: Free capacity
+          - entity: sensor.workshop_moon_base_pools_hdds_usage
+            name: Used percentage
+          - entity: sensor.workshop_moon_base_pools_hdds_errors
+            name: Pool errors
+          - entity: sensor.workshop_moon_base_pools_hdds_fragmentation
+            name: Fragmentation
+      - type: entities
+        title: Mirrored Boot Pool
+        entities:
+          - entity: binary_sensor.workshop_moon_base_pools_boot_pool_healthy
+            name: Pool healthy
+          - entity: sensor.workshop_moon_base_pools_boot_pool_size
+            name: Total capacity
+          - entity: sensor.workshop_moon_base_pools_boot_pool_free
+            name: Free capacity
+          - entity: sensor.workshop_moon_base_pools_boot_pool_usage
+            name: Used percentage
+          - entity: sensor.workshop_moon_base_pools_boot_pool_errors
+            name: Pool errors
+      - type: grid
+        title: Drive Temperatures
+        columns: 2
+        square: false
+        cards:
+          - type: gauge
+            entity: sensor.workshop_moon_base_disks_sda
+            name: Drive SDA
+            min: 0
+            max: 70
+            severity:
+              green: 0
+              yellow: 40
+              red: 50
+          - type: gauge
+            entity: sensor.workshop_moon_base_disks_sdb
+            name: Drive SDB
+            min: 0
+            max: 70
+            severity:
+              green: 0
+              yellow: 40
+              red: 50
+          - type: gauge
+            entity: sensor.workshop_moon_base_disks_sdc
+            name: Drive SDC
+            min: 0
+            max: 70
+            severity:
+              green: 0
+              yellow: 40
+              red: 50
+          - type: gauge
+            entity: sensor.workshop_moon_base_disks_sdd
+            name: Drive SDD
+            min: 0
+            max: 70
+            severity:
+              green: 0
+              yellow: 40
+              red: 50
+          - type: gauge
+            entity: sensor.workshop_moon_base_disks_sde
+            name: Drive SDE
+            min: 0
+            max: 70
+            severity:
+              green: 0
+              yellow: 40
+              red: 50
+      - type: history-graph
+        title: Drive Temperature History
+        hours_to_show: 24
+        entities:
+          - sensor.workshop_moon_base_disks_sda
+          - sensor.workshop_moon_base_disks_sdb
+          - sensor.workshop_moon_base_disks_sdc
+          - sensor.workshop_moon_base_disks_sdd
+          - sensor.workshop_moon_base_disks_sde
+      - type: entities
+        title: HDD Pool Scrub
+        entities:
+          - entity: sensor.workshop_moon_base_pools_hdds_scrub_state
+            name: Scrub status
+          - entity: sensor.workshop_moon_base_pools_hdds_scrub_started
+            name: Last started
+          - entity: sensor.workshop_moon_base_pools_hdds_scrub_finished
+            name: Last completed
+          - entity: sensor.workshop_moon_base_pools_hdds_scrub_progress
+            name: Progress
+      - type: gauge
+        entity: sensor.moon_base_hba_temperature
+        name: LSI 9300-8i Temperature
+        min: 0
+        max: 100
+        severity:
+          green: 0
+          yellow: 65
+          red: 75
+      - type: entities
+        title: System Services
+        show_header_toggle: false
+        entities:
+          - entity: switch.workshop_moon_base_services_smb
+            name: SMB
+            type: simple-entity
+          - entity: switch.workshop_moon_base_services_nfs
+            name: NFS
+            type: simple-entity
+          - entity: switch.workshop_moon_base_services_ssh
+            name: SSH
+            type: simple-entity
+          - entity: switch.workshop_moon_base_services_snmp
+            name: SNMP
+            type: simple-entity
+          - entity: switch.workshop_moon_base_services_ups
+            name: UPS
+            type: simple-entity
+      - type: entities
+        title: Security Certificate
+        entities:
+          - entity: binary_sensor.workshop_moon_base_certificates_truenas_default_expired
+            name: Certificate expired
+          - entity: sensor.workshop_moon_base_certificates_truenas_default_expiration_time
+            name: Expiry date
