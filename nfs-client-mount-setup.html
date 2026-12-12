@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Mount an NFS backup share on demand and release it after five idle minutes.">
+  <title>Mounting an NFS Share on a Client Using systemd | Unit42</title>
+  <link rel="stylesheet" href="/assets/site.css"><style>
+
+
+    .skip { position: absolute; top: 8px; left: 8px; z-index: 1; transform: translateY(-150%); }
+    .skip:focus { transform: none; }
+    .site-header nav a:hover, .site-header nav a:focus-visible { color: var(--accent); text-decoration: underline; }
+    .article-page { background: none; border: 0; padding: 0; }
+    .article-intro { padding: 28px 0 24px; align-items: start; grid-template-columns: minmax(0, 1fr) minmax(0, 230px); }
+    .article-intro h1 { font-size: clamp(2.15rem, 5vw, 3.7rem); }
+    .reading { margin: 0; }
+    .reading strong { color: var(--accent); }
+    .reading small { display: block; margin-top: 6px; color: var(--muted); }
+    .article-layout { display: grid; grid-template-columns: minmax(0, 230px) minmax(0, 1fr); gap: 28px; align-items: start; }
+    .contents ul { margin: 8px 0 0; padding-left: 18px; }
+    .contents li + li { margin-top: 6px; }
+    .article-body p:first-child { margin-top: 0; }
+    .article-body h2 { margin-top: 32px; line-height: 1.2; }
+    .article-body, .article-body h2 { scroll-margin-top: 15px; }
+    .article-body a { text-underline-offset: .16em; }
+    .article-body code { color: var(--ink); overflow-wrap: anywhere; }
+    .article-body pre { background: var(--bg); border: 1px solid var(--line); border-radius: 7px; padding: 14px; white-space: pre-wrap; }
+    .table-wrap { overflow-x: auto; }
+    .article-links { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 18px; padding: 24px 0; border-bottom: 1px solid var(--line); }
+    @media (max-width: 700px) {
+      .article-intro, .article-layout { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+      .article-layout > .panel { padding: 16px; }
+    }
+  </style>
+<link rel="canonical" href="https://unit42.co.uk/nfs-client-mount-setup.html"></head>
+<body>
+<a class="skip button" href="#article">Skip to article</a>
+<header><a class="brand" href="/" aria-label="Unit42 home">UNIT / 42</a><nav aria-label="Main navigation"><a href="/">Home</a><a href="/#log">Build journal</a><a href="/#articles">Articles</a><a href="/hardware.html">Hardware</a><a href="/moon-base-dashboard.html">Dashboard</a><a href="/about.html">About</a><a href="/contact.html">Contact</a></nav></header>
+<main>
+  <article class="article-page">
+    <div class="page-intro"><h1>Mounting an NFS Share on a Client Using systemd</h1><p>Mount an NFS backup share on demand and release it after five idle minutes.</p></div>
+    <div class="article-layout">
+      <aside class="contents panel" aria-label="On this page"><strong>On this page</strong><ul><li><a href="#1-verify-nfs-client-tools-are-installed">1. Verify NFS Client Tools Are Installed</a></li>
+<li><a href="#2-confirm-the-servers-exports-are-visible">2. Confirm the Server's Exports Are Visible</a></li>
+<li><a href="#3-generate-the-correct-unit-filename">3. Generate the Correct Unit Filename</a></li>
+<li><a href="#4-create-the-mount-unit-file">4. Create the <code>.mount</code> Unit File</a></li>
+<li><a href="#5-reload-and-test-the-mount">5. Reload and Test the Mount</a></li>
+<li><a href="#6-set-up-automounting-on-demand-mount">6. Set Up Automounting (On-Demand Mount)</a></li>
+<li><a href="#7-enable-and-start-the-automount">7. Enable and Start the Automount</a></li>
+<li><a href="#8-verify-on-demand-behaviour">8. Verify On-Demand Behaviour</a></li>
+<li><a href="#9-make-the-share-visible-in-dolphin">9. Make the Share Visible in Dolphin</a></li>
+<li><a href="#summary-of-commands">Summary of Commands</a></li></ul></aside>
+      <div id="article" class="article-body panel" tabindex="-1">
+<p>This guide documents how to mount an NFS share from a server
+(<code>work-shop</code>, <code>192.168.0.101</code>) on a client machine
+(<code>labtop</code>) using a systemd <code>.mount</code> unit, and how
+to configure automounting so the share is only connected on demand.</p>
+<hr />
+<h2 id="1-verify-nfs-client-tools-are-installed">1. Verify NFS Client
+Tools Are Installed</h2>
+<pre class="bash"><code>sudo apt install nfs-common</code></pre>
+<p>If already installed you'll see:</p>
+<pre><code>nfs-common is already the newest version (1:2.8.3-1).</code></pre>
+<hr />
+<h2 id="2-confirm-the-servers-exports-are-visible">2. Confirm the
+Server's Exports Are Visible</h2>
+<pre class="bash"><code>showmount --exports 192.168.0.101</code></pre>
+<p>Expected output:</p>
+<pre><code>Export list for 192.168.0.101:
+/exports/Backups       192.168.0.0/24
+/home/richard/Parrotos 192.168.0.0/24</code></pre>
+<hr />
+<h2 id="3-generate-the-correct-unit-filename">3. Generate the Correct
+Unit Filename</h2>
+<p>The <code>.mount</code> unit filename must exactly match the
+<code>Where=</code> mount point path. Use <code>systemd-escape</code> to
+generate it:</p>
+<pre class="bash"><code>systemd-escape -p --suffix=mount /mnt/Backups
+# mnt-Backups.mount</code></pre>
+<hr />
+<h2 id="4-create-the-mount-unit-file">4. Create the <code>.mount</code>
+Unit File</h2>
+<pre class="bash"><code>sudo nano /etc/systemd/system/mnt-Backups.mount</code></pre>
+<p>Paste the following:</p>
+<pre class="ini"><code>[Unit]
+Description=NFS Backups mount
+
+[Mount]
+What=192.168.0.101:/exports/Backups
+Where=/mnt/Backups
+Type=nfs
+Options=defaults,x-gvfs-show
+TimeoutSec=5
+
+[Install]
+WantedBy=multi-user.target</code></pre>
+<blockquote>
+<p><strong>Note:</strong> <code>x-gvfs-show</code> tells GVfs to surface
+the mount in file managers like Dolphin. Sidebar visibility depends on
+the desktop and file manager. The bookmark below provides a direct
+shortcut in Dolphin.</p>
+</blockquote>
+<blockquote>
+<p><strong>Common mistake:</strong> Do not write
+<code>What=What=192.168.0.101:...</code> — the key name must not be
+repeated. The status output showing <code>What: What=...</code> is a
+sign this has happened and will cause a
+<code>Failed to resolve server</code> error.</p>
+</blockquote>
+<hr />
+<h2 id="5-reload-and-test-the-mount">5. Reload and Test the Mount</h2>
+<pre class="bash"><code>sudo systemctl daemon-reload
+sudo systemctl start mnt-Backups.mount
+sudo systemctl status mnt-Backups.mount</code></pre>
+<p>Expected output:</p>
+<pre><code>● mnt-Backups.mount - NFS Backups mount
+   Active: active (mounted) since Thu 2026-04-16 14:30:59 BST
+   Where: /mnt/Backups
+   What: 192.168.0.101:/exports/Backups</code></pre>
+<p>Confirm with <code>df -h</code>:</p>
+<pre><code>192.168.0.101:/exports/Backups  915G  255G  658G  28% /mnt/Backups</code></pre>
+<hr />
+<h2 id="6-set-up-automounting-on-demand-mount">6. Set Up Automounting
+(On-Demand Mount)</h2>
+<p>Rather than keeping the NFS share permanently mounted, an
+<code>.automount</code> unit will mount it automatically when accessed
+and unmount it when idle.</p>
+<p>First, stop the active <code>.mount</code> unit:</p>
+<pre class="bash"><code>sudo systemctl stop mnt-Backups.mount</code></pre>
+<p>Generate the automount unit filename:</p>
+<pre class="bash"><code>systemd-escape -p --suffix=automount /mnt/Backups
+# mnt-Backups.automount</code></pre>
+<p>Create the automount unit:</p>
+<pre class="bash"><code>sudo nano /etc/systemd/system/mnt-Backups.automount</code></pre>
+<p>Paste the following:</p>
+<pre class="ini"><code>[Unit]
+Description=NFS Automount for workshop Backups
+
+[Automount]
+Where=/mnt/Backups
+TimeoutIdleSec=5min
+
+[Install]
+WantedBy=multi-user.target</code></pre>
+<blockquote>
+<p>The <code>.automount</code> unit references the same
+<code>Where=</code> path as the <code>.mount</code> unit — systemd links
+them automatically by name.</p>
+</blockquote>
+<hr />
+<h2 id="7-enable-and-start-the-automount">7. Enable and Start the
+Automount</h2>
+<pre class="bash"><code>sudo systemctl daemon-reload
+sudo systemctl enable --now mnt-Backups.automount</code></pre>
+<p>Output:</p>
+<pre><code>Created symlink &#39;/etc/systemd/system/multi-user.target.wants/mnt-Backups.automount&#39; → &#39;/etc/systemd/system/mnt-Backups.automount&#39;.</code></pre>
+<p>Check status — it should show <code>active (waiting)</code>:</p>
+<pre class="bash"><code>sudo systemctl status mnt-Backups.automount</code></pre>
+<pre><code>● mnt-Backups.automount - NFS Automount for workshop Backups
+   Active: active (waiting)
+   Triggers: ● mnt-Backups.mount
+   Where: /mnt/Backups</code></pre>
+<hr />
+<h2 id="8-verify-on-demand-behaviour">8. Verify On-Demand Behaviour</h2>
+<p>While idle, the share will not appear in <code>df -h</code>. Navigate
+into the mount point to trigger it:</p>
+<pre class="bash"><code>cd /mnt/Backups
+df -h</code></pre>
+<p>The share mounts automatically on access:</p>
+<pre><code>192.168.0.101:/exports/Backups  915G  255G  658G  28% /mnt/Backups</code></pre>
+<p>Navigate away and close any files or file manager windows using the
+share. After five minutes of inactivity, systemd will attempt to unmount
+it:</p>
+<pre class="bash"><code>cd ~
+df -h
+# 192.168.0.101:/exports/Backups no longer listed</code></pre>
+<hr />
+<h2 id="9-make-the-share-visible-in-dolphin">9. Make the Share Visible
+in Dolphin</h2>
+<p>Two options work together to give the best experience in Dolphin.</p>
+<p><strong><code>x-gvfs-show</code> (already set in the mount
+unit)</strong> — this requests that GVfs-aware file managers show the
+share while it is mounted.</p>
+<p><strong>Manual bookmark</strong> — handles visibility <em>before</em>
+the share is mounted, so there is always an entry in the sidebar to
+click:</p>
+<ol type="1">
+<li>In Dolphin press <strong>Ctrl+L</strong> and type
+<code>/mnt/Backups</code></li>
+<li>Go to <strong>Bookmarks → Add Bookmark</strong>, or drag the path
+into the sidebar</li>
+</ol>
+<p>Clicking the bookmark triggers the automount, so the share connects
+on demand without needing a terminal. The two options complement each
+other — the bookmark is always present as a shortcut, and
+<code>x-gvfs-show</code> requests visibility while mounted.</p>
+<hr />
+<h2 id="summary-of-commands">Summary of Commands</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Step</th>
+<th>Command</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Check NFS tools installed</td>
+<td><code>sudo apt install nfs-common</code></td>
+</tr>
+<tr class="even">
+<td>List server exports</td>
+<td><code>showmount --exports 192.168.0.101</code></td>
+</tr>
+<tr class="odd">
+<td>Generate unit filename</td>
+<td><code>systemd-escape -p --suffix=mount /mnt/Backups</code></td>
+</tr>
+<tr class="even">
+<td>Create mount unit</td>
+<td><code>sudo nano /etc/systemd/system/mnt-Backups.mount</code></td>
+</tr>
+<tr class="odd">
+<td>Create automount unit</td>
+<td><code>sudo nano /etc/systemd/system/mnt-Backups.automount</code></td>
+</tr>
+<tr class="even">
+<td>Reload systemd</td>
+<td><code>sudo systemctl daemon-reload</code></td>
+</tr>
+<tr class="odd">
+<td>Enable automount at boot</td>
+<td><code>sudo systemctl enable --now mnt-Backups.automount</code></td>
+</tr>
+<tr class="even">
+<td>Check automount status</td>
+<td><code>sudo systemctl status mnt-Backups.automount</code></td>
+</tr>
+</tbody>
+</table>
+
+      </div>
+    </div>
+  </article>
+  <nav class="article-links" aria-label="Return to Unit42"><a class="button" href="/#articles">Back to articles</a></nav>
+</main>
+<footer>© 2026 Unit42 · Independent UK home lab projects · <a href="/about.html">About</a> <a href="/contact.html">Contact &amp; sponsorship</a> <a href="/#privacy">Privacy</a></footer>
+<script data-cf-beacon='{"token": "66c5dbfc20b8408caccb1dec12fe27fb"}' src="https://static.cloudflareinsights.com/beacon.min.js" type="module"></script>
+</body>
+</html>

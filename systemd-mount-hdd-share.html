@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Mount a local ext4 drive at boot using its filesystem UUID and a systemd unit.">
+  <title>Mounting a Drive with a systemd .mount Unit | Unit42</title>
+  <link rel="stylesheet" href="/assets/site.css"><style>
+
+
+    .skip { position: absolute; top: 8px; left: 8px; z-index: 1; transform: translateY(-150%); }
+    .skip:focus { transform: none; }
+    .site-header nav a:hover, .site-header nav a:focus-visible { color: var(--accent); text-decoration: underline; }
+    .article-page { background: none; border: 0; padding: 0; }
+    .article-intro { padding: 28px 0 24px; align-items: start; grid-template-columns: minmax(0, 1fr) minmax(0, 230px); }
+    .article-intro h1 { font-size: clamp(2.15rem, 5vw, 3.7rem); }
+    .reading { margin: 0; }
+    .reading strong { color: var(--accent); }
+    .reading small { display: block; margin-top: 6px; color: var(--muted); }
+    .article-layout { display: grid; grid-template-columns: minmax(0, 230px) minmax(0, 1fr); gap: 28px; align-items: start; }
+    .contents ul { margin: 8px 0 0; padding-left: 18px; }
+    .contents li + li { margin-top: 6px; }
+    .article-body p:first-child { margin-top: 0; }
+    .article-body h2 { margin-top: 32px; line-height: 1.2; }
+    .article-body, .article-body h2 { scroll-margin-top: 15px; }
+    .article-body a { text-underline-offset: .16em; }
+    .article-body code { color: var(--ink); overflow-wrap: anywhere; }
+    .article-body pre { background: var(--bg); border: 1px solid var(--line); border-radius: 7px; padding: 14px; white-space: pre-wrap; }
+    .table-wrap { overflow-x: auto; }
+    .article-links { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 18px; padding: 24px 0; border-bottom: 1px solid var(--line); }
+    @media (max-width: 700px) {
+      .article-intro, .article-layout { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+      .article-layout > .panel { padding: 16px; }
+    }
+  </style>
+<link rel="canonical" href="https://unit42.co.uk/systemd-mount-hdd-share.html"></head>
+<body>
+<a class="skip button" href="#article">Skip to article</a>
+<header><a class="brand" href="/" aria-label="Unit42 home">UNIT / 42</a><nav aria-label="Main navigation"><a href="/">Home</a><a href="/#log">Build journal</a><a href="/#articles">Articles</a><a href="/hardware.html">Hardware</a><a href="/moon-base-dashboard.html">Dashboard</a><a href="/about.html">About</a><a href="/contact.html">Contact</a></nav></header>
+<main>
+  <article class="article-page">
+    <div class="page-intro"><h1>Mounting a Drive with a systemd .mount Unit</h1><p>Mount a local ext4 drive at boot using its filesystem UUID and a systemd unit.</p></div>
+    <div class="article-layout">
+      <aside class="contents panel" aria-label="On this page"><strong>On this page</strong><ul><li><a href="#1-identify-your-drives">1. Identify Your Drives</a></li>
+<li><a href="#2-get-the-uuid-of-the-partition">2. Get the UUID of the Partition</a></li>
+<li><a href="#3-determine-the-correct-unit-file-name">3. Determine the Correct Unit File Name</a></li>
+<li><a href="#4-create-the-mount-unit-file">4. Create the Mount Unit File</a></li>
+<li><a href="#5-reload-systemd">5. Reload systemd</a></li>
+<li><a href="#6-start-the-mount">6. Start the Mount</a></li>
+<li><a href="#7-enable-at-boot">7. Enable at Boot</a></li>
+<li><a href="#summary-of-commands">Summary of Commands</a></li></ul></aside>
+      <div id="article" class="article-body panel" tabindex="-1">
+<p>This guide documents how to persistently mount a storage drive using
+a systemd <code>.mount</code> unit file, as an alternative to editing
+<code>/etc/fstab</code>.</p>
+<hr />
+<h2 id="1-identify-your-drives">1. Identify Your Drives</h2>
+<p>Start by listing block devices to identify the target drive:</p>
+<pre class="bash"><code>lsblk</code></pre>
+<p>In this example, the target is <code>/dev/sdb1</code> — a 931.5G
+partition labelled <code>hdd-share</code>.</p>
+<hr />
+<h2 id="2-get-the-uuid-of-the-partition">2. Get the UUID of the
+Partition</h2>
+<p>Use <code>blkid</code> to retrieve the UUID, filesystem type, and
+label:</p>
+<pre class="bash"><code>sudo blkid /dev/sdb1</code></pre>
+<p>Example output:</p>
+<pre><code>/dev/sdb1: LABEL=&quot;hdd-share&quot; UUID=&quot;67edb91e-651f-483a-b090-1a1fc071d637&quot; BLOCK_SIZE=&quot;4096&quot; TYPE=&quot;ext4&quot; PARTUUID=&quot;e0456756-4d9c-47c6-80b0-f4e1b7bd9614&quot;</code></pre>
+<p>Note down the <strong>UUID</strong> — it will be used in the unit
+file to ensure the correct device is mounted regardless of device name
+changes.</p>
+<hr />
+<h2 id="3-determine-the-correct-unit-file-name">3. Determine the Correct
+Unit File Name</h2>
+<p>systemd requires the <code>.mount</code> unit filename to exactly
+match the mount point path, with <code>/</code> replaced by
+<code>-</code> and the leading <code>/</code> dropped.</p>
+<p>Use <code>systemd-escape</code> to generate the correct name
+automatically:</p>
+<pre class="bash"><code>systemd-escape -p --suffix=mount &quot;/mnt/HDD_Share&quot;</code></pre>
+<p>Output:</p>
+<pre><code>mnt-HDD_Share.mount</code></pre>
+<blockquote>
+<p><strong>Important:</strong> The filename must match the
+<code>Where=</code> path in the unit file exactly. If they differ,
+systemd rejects the mount unit.</p>
+</blockquote>
+<hr />
+<h2 id="4-create-the-mount-unit-file">4. Create the Mount Unit File</h2>
+<p>Create the unit file at <code>/etc/systemd/system/</code>:</p>
+<pre class="bash"><code>sudo nano /etc/systemd/system/mnt-HDD_Share.mount</code></pre>
+<p>Paste the following content:</p>
+<pre class="ini"><code>[Unit]
+Description=Mount storage volume
+
+[Mount]
+What=/dev/disk/by-uuid/67edb91e-651f-483a-b090-1a1fc071d637
+Where=/mnt/HDD_Share
+Type=ext4
+Options=defaults
+
+[Install]
+WantedBy=multi-user.target</code></pre>
+<ul>
+<li><code>What=</code> — references the device by UUID for stability
+across reboots</li>
+<li><code>Where=</code> — the mount point (systemd will create it if it
+doesn't exist)</li>
+<li><code>Type=</code> — filesystem type (<code>ext4</code> in this
+case)</li>
+<li><code>Options=</code> — standard mount options
+(<code>defaults</code> is fine for most use cases)</li>
+</ul>
+<hr />
+<h2 id="5-reload-systemd">5. Reload systemd</h2>
+<p>After creating or modifying a unit file, reload the systemd
+daemon:</p>
+<pre class="bash"><code>sudo systemctl daemon-reload</code></pre>
+<blockquote>
+<p>Note: The command is <code>daemon-reload</code>, not
+<code>deamon-reload</code>.</p>
+</blockquote>
+<hr />
+<h2 id="6-start-the-mount">6. Start the Mount</h2>
+<pre class="bash"><code>sudo systemctl start mnt-HDD_Share.mount</code></pre>
+<p>Verify it mounted successfully:</p>
+<pre class="bash"><code>sudo systemctl status mnt-HDD_Share.mount</code></pre>
+<p>Expected output (truncated):</p>
+<pre><code>● mnt-HDD_Share.mount - Mount storage volume
+   Loaded: loaded (/etc/systemd/system/mnt-HDD_Share.mount; disabled; preset: enabled)
+   Active: active (mounted) since Thu 2026-04-16 12:37:07 BST
+    Where: /mnt/HDD_Share
+     What: /dev/sdb1</code></pre>
+<p>You can also confirm with <code>df -h</code> or
+<code>ls -l /mnt</code>:</p>
+<pre class="bash"><code>df -h | grep HDD_Share
+# /dev/sdb1       916G  470G  400G  54% /mnt/HDD_Share
+
+ls -l /mnt
+# drwxrwxr-x 7 richard docker 4096 Oct 10  2025 HDD_Share</code></pre>
+<hr />
+<h2 id="7-enable-at-boot">7. Enable at Boot</h2>
+<p>To have the mount activated automatically on every boot:</p>
+<pre class="bash"><code>sudo systemctl enable mnt-HDD_Share.mount</code></pre>
+<p>Output:</p>
+<pre><code>Created symlink &#39;/etc/systemd/system/multi-user.target.wants/mnt-HDD_Share.mount&#39; → &#39;/etc/systemd/system/mnt-HDD_Share.mount&#39;.</code></pre>
+<p>Confirm the unit is now <code>enabled</code>:</p>
+<pre class="bash"><code>sudo systemctl status mnt-HDD_Share.mount
+# Loaded: loaded (...; enabled; preset: enabled)</code></pre>
+<hr />
+<h2 id="summary-of-commands">Summary of Commands</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Step</th>
+<th>Command</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>List block devices</td>
+<td><code>lsblk</code></td>
+</tr>
+<tr class="even">
+<td>Get partition UUID</td>
+<td><code>sudo blkid /dev/sdb1</code></td>
+</tr>
+<tr class="odd">
+<td>Generate unit filename</td>
+<td><code>systemd-escape -p --suffix=mount "/mnt/HDD_Share"</code></td>
+</tr>
+<tr class="even">
+<td>Create unit file</td>
+<td><code>sudo nano /etc/systemd/system/mnt-HDD_Share.mount</code></td>
+</tr>
+<tr class="odd">
+<td>Reload systemd</td>
+<td><code>sudo systemctl daemon-reload</code></td>
+</tr>
+<tr class="even">
+<td>Start the mount</td>
+<td><code>sudo systemctl start mnt-HDD_Share.mount</code></td>
+</tr>
+<tr class="odd">
+<td>Check status</td>
+<td><code>sudo systemctl status mnt-HDD_Share.mount</code></td>
+</tr>
+<tr class="even">
+<td>Enable at boot</td>
+<td><code>sudo systemctl enable mnt-HDD_Share.mount</code></td>
+</tr>
+</tbody>
+</table>
+
+      </div>
+    </div>
+  </article>
+  <nav class="article-links" aria-label="Return to Unit42"><a class="button" href="/#articles">Back to articles</a></nav>
+</main>
+<footer>© 2026 Unit42 · Independent UK home lab projects · <a href="/about.html">About</a> <a href="/contact.html">Contact &amp; sponsorship</a> <a href="/#privacy">Privacy</a></footer>
+<script data-cf-beacon='{"token": "66c5dbfc20b8408caccb1dec12fe27fb"}' src="https://static.cloudflareinsights.com/beacon.min.js" type="module"></script>
+</body>
+</html>

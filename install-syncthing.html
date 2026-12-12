@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Set up Syncthing with an SSH tunnel or password-protected access over your LAN.">
+  <title>Installing Syncthing as a systemd Service | Unit42</title>
+  <link rel="stylesheet" href="/assets/site.css"><style>
+
+
+    .skip { position: absolute; top: 8px; left: 8px; z-index: 1; transform: translateY(-150%); }
+    .skip:focus { transform: none; }
+    .site-header nav a:hover, .site-header nav a:focus-visible { color: var(--accent); text-decoration: underline; }
+    .article-page { background: none; border: 0; padding: 0; }
+    .article-intro { padding: 28px 0 24px; align-items: start; grid-template-columns: minmax(0, 1fr) minmax(0, 230px); }
+    .article-intro h1 { font-size: clamp(2.15rem, 5vw, 3.7rem); }
+    .reading { margin: 0; }
+    .reading strong { color: var(--accent); }
+    .reading small { display: block; margin-top: 6px; color: var(--muted); }
+    .article-layout { display: grid; grid-template-columns: minmax(0, 230px) minmax(0, 1fr); gap: 28px; align-items: start; }
+    .contents ul { margin: 8px 0 0; padding-left: 18px; }
+    .contents li + li { margin-top: 6px; }
+    .article-body p:first-child { margin-top: 0; }
+    .article-body h2 { margin-top: 32px; line-height: 1.2; }
+    .article-body, .article-body h2 { scroll-margin-top: 15px; }
+    .article-body a { text-underline-offset: .16em; }
+    .article-body code { color: var(--ink); overflow-wrap: anywhere; }
+    .article-body pre { background: var(--bg); border: 1px solid var(--line); border-radius: 7px; padding: 14px; white-space: pre-wrap; }
+    .table-wrap { overflow-x: auto; }
+    .article-links { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 18px; padding: 24px 0; border-bottom: 1px solid var(--line); }
+    @media (max-width: 700px) {
+      .article-intro, .article-layout { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+      .article-layout > .panel { padding: 16px; }
+    }
+  </style>
+<link rel="canonical" href="https://unit42.co.uk/install-syncthing.html"></head>
+<body>
+<a class="skip button" href="#article">Skip to article</a>
+<header><a class="brand" href="/" aria-label="Unit42 home">UNIT / 42</a><nav aria-label="Main navigation"><a href="/">Home</a><a href="/#log">Build journal</a><a href="/#articles">Articles</a><a href="/hardware.html">Hardware</a><a href="/moon-base-dashboard.html">Dashboard</a><a href="/about.html">About</a><a href="/contact.html">Contact</a></nav></header>
+<main>
+  <article class="article-page">
+    <div class="page-intro"><h1>Installing Syncthing as a systemd Service</h1><p>Set up Syncthing with an SSH tunnel or password-protected access over your LAN.</p></div>
+    <div class="article-layout">
+      <aside class="contents panel" aria-label="On this page"><strong>On this page</strong><ul><li><a href="#install-and-start-syncthing">Install and start Syncthing</a></li>
+<li><a href="#option-1--use-an-ssh-tunnel">Option 1 — Use an SSH tunnel</a></li>
+<li><a href="#option-2--connect-directly-on-your-lan">Option 2 — Connect directly on your LAN</a></li></ul></aside>
+      <div id="article" class="article-body panel" tabindex="-1">
+<p>Install Syncthing on a Debian-based Linux host with APT and start it
+automatically under your regular account. Choose how to reach the web
+interface from your laptop.</p>
+<h2 id="install-and-start-syncthing">Install and start Syncthing</h2>
+<p>Run this as the Linux user who should own the Syncthing configuration
+and have access to the folders being synced:</p>
+<pre class="bash"><code>sudo apt update
+sudo apt install syncthing
+sudo systemctl enable --now &quot;syncthing@$USER.service&quot;
+systemctl status &quot;syncthing@$USER.service&quot; --no-pager</code></pre>
+<p>These commands use the system service template supplied by the
+package. If systemd reports that it cannot find the unit, follow the
+system service instructions for your installation in the <a
+href="https://docs.syncthing.net/users/autostart.html">Syncthing
+autostart guide</a>.</p>
+<h2 id="option-1--use-an-ssh-tunnel">Option 1 — Use an SSH tunnel</h2>
+<p>Keep <strong>GUI Listen Address</strong> set to
+<code>127.0.0.1:8384</code>, the default for a fresh installation. If
+the earlier installer changed the address, restore it under
+<strong>Actions → Settings → GUI</strong>.</p>
+<p>On your laptop, replace <code>user@server</code> with your SSH login
+for the Linux host and run:</p>
+<pre class="bash"><code>ssh -N -L 127.0.0.1:9090:127.0.0.1:8384 user@server</code></pre>
+<p>Keep the terminal open and visit [<a
+href="http://127.0.0.1:9090](http://127.0.0.1:9090)">http://127.0.0.1:9090](http://127.0.0.1:9090)</a>.
+If the GUI already uses HTTPS, open the same address with
+<code>https://</code>. Press <strong>Ctrl+C</strong> to close the tunnel
+when you finish.</p>
+<h2 id="option-2--connect-directly-on-your-lan">Option 2 — Connect
+directly on your LAN</h2>
+<p>Open the GUI from the Syncthing host first. On a headless host with
+no local browser, use the SSH tunnel above for initial setup only. In
+<strong>Actions → Settings → GUI</strong>, set a GUI username and
+strong, unique password, enable <strong>Use HTTPS for GUI</strong>, and
+save. Confirm you can sign back in before changing the listen
+address.</p>
+<p>Limit inbound TCP port 8384 to your trusted LAN in the host firewall,
+and keep the port closed to internet traffic. Set <strong>GUI Listen
+Address</strong> to <code>0.0.0.0:8384</code> and save. From a computer
+on your LAN, open <code>https://SERVER-LAN-IP:8384</code> using the
+host's actual IP. For a self-signed certificate, verify its identity
+against the certificate on the server or configure a trusted
+certificate.</p>
+<p>The GUI listen address controls access to the web interface and REST
+API. Syncthing's device-to-device syncing uses a separate connection.
+See the <a
+href="https://docs.syncthing.net/users/guilisten.html">Syncthing GUI
+listen address documentation</a>.</p>
+
+      </div>
+    </div>
+  </article>
+  <nav class="article-links" aria-label="Return to Unit42"><a class="button" href="/#articles">Back to articles</a></nav>
+</main>
+<footer>© 2026 Unit42 · Independent UK home lab projects · <a href="/about.html">About</a> <a href="/contact.html">Contact &amp; sponsorship</a> <a href="/#privacy">Privacy</a></footer>
+<script data-cf-beacon='{"token": "66c5dbfc20b8408caccb1dec12fe27fb"}' src="https://static.cloudflareinsights.com/beacon.min.js" type="module"></script>
+</body>
+</html>
